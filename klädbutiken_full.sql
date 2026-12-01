@@ -173,44 +173,64 @@ HAVING COUNT(OrderID) > 2; -- För att se kunder som bara har mer än 2 beställ
 
 
 -- Lektion 4: INDEX, TRIGGERS & CONSTRAINTS
--- INDEX – Skapa index på e-post i Kunder-tabellen
+USE Kladbutik;
+
+-- Skapa ett index för e-postadresser
 CREATE INDEX idx_email ON Kunder(Email);
 
--- För att se vårt index
+-- Visa befintliga index
 SHOW INDEX FROM Kunder;
 
--- CONSTRAINTS – Säkerställa att pris alltid är större än 0, se om du kan hitta vilken rad det är
 
-ALTER TABLE Produkter 
-ADD CONSTRAINT check_pris CHECK (Pris > 0);
+-- Visar tabellens struktur, men inte CHECK-constraints
+DESCRIBE Produkter;
 
--- testa med en produkt som har pris 0
-INSERT INTO Produkter (Namn, Pris, Kategori) 
-VALUES ('Gratisprodukt', 0, 'Kläder');
+-- Visar hela tabelldefinitionen inklusive constraints
+SHOW CREATE TABLE Produkter;
 
--- Lägg till så vi får lagerstatur på våra produkter
-ALTER TABLE Produkter ADD COLUMN Lagerstatus INT DEFAULT 10;
+-- För att ändra en constraint behöver vi lägga till
+-- en ny och ta bort den tidigare.
+ALTER TABLE Produkter
+ADD CONSTRAINT check_pris CHECK (Pris > 50);
 
--- TRIGGER – Uppdatera lagersaldo efter en order
-DELIMITER $$
+-- Ta bort den tidigare constrainten
+ALTER TABLE Produkter
+DROP CONSTRAINT produkter_chk_1;
 
+-- Testa med ett ogiltigt pris
+INSERT INTO Produkter (Namn, Pris, Kategori)
+VALUES ('test_pris', 0, 'Kläder');
+
+
+-- Lägg till lagerstatus med standardvärdet 10
+ALTER TABLE Produkter
+ADD COLUMN Lagerstatus INT DEFAULT 10;
+
+-- Kontrollera att lagerstatus finns
+SELECT * FROM Produkter;
+
+
+-- Trigger: Uppdatera lagerstatus vid en ny orderrad
 CREATE TRIGGER uppdatera_lager
 AFTER INSERT ON Orderrader
 FOR EACH ROW
-BEGIN
-    UPDATE Produkter 
-    SET Lagerstatus = Lagerstatus - NEW.Antal
-    WHERE ProduktID = NEW.ProduktID;
-END $$
+UPDATE Produkter
+SET Lagerstatus = Lagerstatus - NEW.Antal
+WHERE ProduktID = NEW.ProduktID;
 
-DELIMITER ;
+-- Visa befintliga triggers
+SHOW TRIGGERS;
 
-INSERT INTO Orderrader (OrderID, ProduktID, Antal, Pris) 
-VALUES (1, 1, 2, 199.99);  -- Beställer 2 T-shirts
+-- Testa triggern
+INSERT INTO Orderrader (OrderID, ProduktID, Antal, Pris)
+VALUES (1, 1, 1, 199.99);
 
-SELECT * FROM Produkter WHERE ProduktID = 1;
+-- Kontrollera att lagersaldot har uppdaterats
+SELECT * FROM Produkter
+WHERE ProduktID = 1;
 
--- TRIGGER – Logga nya kunder i en logg-tabell
+
+-- Trigger: Logga nya kunder i en separat loggtabell
 CREATE TABLE Kundlogg (
     LoggID INT AUTO_INCREMENT PRIMARY KEY,
     KundID INT,
@@ -218,22 +238,19 @@ CREATE TABLE Kundlogg (
     FOREIGN KEY (KundID) REFERENCES Kunder(KundID)
 );
 
-DELIMITER $$
-
+-- Skapa triggern som loggar nya kunder
 CREATE TRIGGER logga_ny_kund
 AFTER INSERT ON Kunder
 FOR EACH ROW
-BEGIN
-    INSERT INTO Kundlogg (KundID)
-    VALUES (NEW.KundID);
-END $$
+INSERT INTO Kundlogg (KundID)
+VALUES (NEW.KundID);
 
-DELIMITER ;
+-- Testa triggern
+INSERT INTO Kunder (Namn, Email)
+VALUES ('Maria Karlsson', 'maria@email.com');
 
--- Testa om det fungerar med en ny kund
-INSERT INTO Kunder (Namn, Email) VALUES ('Maria Karlsson', 'maria@email.com');
+-- Kontrollera att kunden har loggats
 SELECT * FROM Kundlogg;
-
 
 -- Lektion 5: JSON, NoSQL, Backup & Restore
 
